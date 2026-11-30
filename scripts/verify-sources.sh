@@ -81,10 +81,11 @@ tar -xzf "${archive}" -C "${temporary_dir}"
 
 docker_hub_index_digest() {
   local repository="$1"
-  local tag="$2"
+  local reference="$2"
   local docker_token
   local docker_token_response="${temporary_dir}/docker-token.json"
   local image_headers="${temporary_dir}/docker-image-headers.txt"
+  local image_manifest="${temporary_dir}/docker-image-manifest.json"
 
   curl --fail --location --silent --show-error \
     --get \
@@ -107,9 +108,10 @@ PY
     --header "Authorization: Bearer ${docker_token}" \
     --header "Accept: application/vnd.oci.image.index.v1+json" \
     --dump-header "${image_headers}" \
-    --output /dev/null \
-    "https://registry-1.docker.io/v2/${repository}/manifests/${tag}"
-  python3 - "${image_headers}" <<'PY'
+    --output "${image_manifest}" \
+    "https://registry-1.docker.io/v2/${repository}/manifests/${reference}"
+  python3 - "${image_headers}" "${image_manifest}" <<'PY'
+import hashlib
 import re
 import sys
 
@@ -126,25 +128,29 @@ if media_type != "application/vnd.oci.image.index.v1+json":
     raise SystemExit(f"Docker Hub returned non-OCI-index media type: {media_type or 'none'}")
 if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
     raise SystemExit("Docker Hub returned no valid manifest digest")
+with open(sys.argv[2], "rb") as manifest_file:
+    actual_digest = "sha256:" + hashlib.sha256(manifest_file.read()).hexdigest()
+if actual_digest != digest:
+    raise SystemExit("Docker Hub manifest content does not match its digest")
 print(digest)
 PY
 }
 
-actual_api_digest="$(docker_hub_index_digest langgenius/dify-api "${DIFY_VERSION}")"
+actual_api_digest="$(docker_hub_index_digest langgenius/dify-api "${DIFY_API_IMAGE_DIGEST}")"
 if [[ "${actual_api_digest}" != "${DIFY_API_IMAGE_DIGEST}" ]]; then
   printf 'ERROR: Dify API image digest is %s, expected %s.\n' \
     "${actual_api_digest}" "${DIFY_API_IMAGE_DIGEST}" >&2
   exit 1
 fi
 
-actual_node_digest="$(docker_hub_index_digest library/node 24.20.0-alpine)"
+actual_node_digest="$(docker_hub_index_digest library/node "${NODE_IMAGE_DIGEST}")"
 if [[ "${actual_node_digest}" != "${NODE_IMAGE_DIGEST}" ]]; then
   printf 'ERROR: Node image OCI index digest is %s, expected %s.\n' \
     "${actual_node_digest}" "${NODE_IMAGE_DIGEST}" >&2
   exit 1
 fi
 
-actual_alpine_digest="$(docker_hub_index_digest library/alpine 3.24.4)"
+actual_alpine_digest="$(docker_hub_index_digest library/alpine "${ALPINE_IMAGE_DIGEST}")"
 if [[ "${actual_alpine_digest}" != "${ALPINE_IMAGE_DIGEST}" ]]; then
   printf 'ERROR: Alpine image OCI index digest is %s, expected %s.\n' \
     "${actual_alpine_digest}" "${ALPINE_IMAGE_DIGEST}" >&2
