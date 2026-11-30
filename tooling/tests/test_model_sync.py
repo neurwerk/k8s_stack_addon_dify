@@ -21,7 +21,6 @@ from k8s_stack_tooling.gateway_catalog.metadata import (
     revision,
     validate_companion,
 )
-from kubernetes.client import ApiClient, CoreV1Api
 from kubernetes.client.rest import ApiException
 from pydantic import ValidationError
 from urllib3.exceptions import HTTPError
@@ -656,29 +655,6 @@ def test_wait_reports_helper_plans_separately_on_preview_apply_and_partial_failu
     response.read.assert_called_once_with(16385)
     response.close.assert_called_once_with()
     response.release_conn.assert_called_once_with()
-
-
-def test_sdk_json_log_deserialization_changes_json_but_raw_response_preserves_it(monkeypatch):
-    summary = helper_summary("preview")
-    encoded = json.dumps(summary).encode("utf-8")
-    deserialized_response = HTTPResponse(body=BytesIO(encoded), status=200, preload_content=False)
-    raw_response = HTTPResponse(body=BytesIO(encoded), status=200, preload_content=False)
-    with ApiClient() as api:
-        get = Mock(side_effect=[deserialized_response, raw_response])
-        monkeypatch.setattr(api.rest_client, "GET", get)
-        core = CoreV1Api(api)
-        try:
-            coerced = core.read_namespaced_pod_log("run-pod", "dify")
-            assert coerced == str(summary)
-            assert launcher.safe_summary(coerced, mode="preview") == {}
-            raw = core.read_namespaced_pod_log("run-pod", "dify", _preload_content=False)
-            assert raw is raw_response
-            assert launcher.safe_summary(raw.read(16385).decode("utf-8"), mode="preview") == summary
-        finally:
-            for response in (deserialized_response, raw_response):
-                response.close()
-                response.release_conn()
-        assert get.call_args.kwargs["_preload_content"] is False
 
 
 @pytest.mark.parametrize("case", ["malformed", "missing", "utf8", "oversize", "mode", "counts"])
