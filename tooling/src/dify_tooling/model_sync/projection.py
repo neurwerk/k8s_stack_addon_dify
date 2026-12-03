@@ -59,11 +59,16 @@ def select_models(catalog: GatewayCatalog) -> dict[str, Any]:
                     or f"provider:{entry.provider_id}:global-use" not in mode.required_permissions
                 ):
                     raise MetadataError("global mode lacks billing grant")
+                destination_paths: set[str] = set()
                 for route in routes:
                     path = urlsplit(route.url).path
                     if not re.fullmatch(r"(?:/[a-z0-9][a-z0-9-]*)+/v1", path):
                         raise MetadataError("chat route is not an admitted API base path")
-                    paths.add(path[:-3])
+                    destination_paths.add(path[:-3])
+                # Keep the existing URL when the same local chat destination has both mounts.
+                if local and "/local/api" in destination_paths:
+                    destination_paths.discard("/self-hosted/api")
+                paths.update(destination_paths)
                 selected = True
                 roles.update(dest.required_permissions)
                 roles.update(mode.required_permissions)
