@@ -4,7 +4,7 @@ frontendDify:
   pullPolicy: IfNotPresent
   modelSync:
     # Published tooling artifact; native API execution remains independently pinned.
-    toolingImage: ghcr.io/neurwerk/k8s-stack-addon-dify-tooling:0.1.9@sha256:dc8aec814acc0a2ccd1eb49bde67fb1a0d353c1adaa0e2421117842bce33f80c
+    toolingImage: ghcr.io/neurwerk/k8s-stack-addon-dify-tooling:0.1.10@sha256:7907e8768336b43644bfed6e63607428dfc1c4f4762233ea5475d79f4c42b7cc
     # No Job is created by Helm; the local operator CLI snapshots this support.
     enabled: false
     projection: {}
