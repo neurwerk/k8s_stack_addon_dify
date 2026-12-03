@@ -282,17 +282,17 @@ def test_projection_same_grants_selection_custom_routes_and_missing_default_meta
     chat["endpoint_ids"].append("self-hosted")
     transcription_profile = "openai-audio-transcriptions-v1"
     raw["profiles"].append({**raw["profiles"][0], "id": transcription_profile})
-    local["destinations"].append(
-        {
-            **chat,
-            "id": "local/whisper",
-            "display_name": "Whisper",
-            "endpoint_ids": ["self-hosted"],
-            "profile_ids": [transcription_profile],
-            "required_permissions": ["llm:invoke", "model:local/whisper:invoke"],
-        }
-    )
-    projection = build_projection(GatewayCatalog.model_validate(raw), companion())
+    transcription = {
+        **chat,
+        "id": "local/whisper",
+        "display_name": "Whisper",
+        "endpoint_ids": ["self-hosted"],
+        "profile_ids": [transcription_profile],
+        "required_permissions": ["llm:invoke", "model:local/whisper:invoke"],
+    }
+    local["destinations"].append(transcription)
+    metadata = companion()
+    projection = build_projection(GatewayCatalog.model_validate(raw), metadata)
     assert [
         (m["binding_id"], m["public_id"], m["credential_mode"]) for m in projection["models"]
     ] == [
@@ -310,6 +310,24 @@ def test_projection_same_grants_selection_custom_routes_and_missing_default_meta
         "model:local/chat:invoke",
         "provider:cloud:global-use",
     ]
+    aggregate_route = local["routes"].pop(0)
+    aggregate_route["projection_destination_ids"] = [chat["id"], transcription["id"]]
+    chat["endpoint_ids"].remove(aggregate_route["id"])
+    transcription["endpoint_ids"] = ["speech"]
+    local["routes"].append(
+        {**legacy_route, "id": "speech", "url": "https://gateway.example.test/speech/api/v1"}
+    )
+    raw["self-hosted-api-providers"].insert(
+        0,
+        {
+            "id": "self-hosted",
+            "provider_id": None,
+            "display_name": "Self-hosted",
+            "routes": [aggregate_route],
+            "destinations": [],
+        },
+    )
+    assert build_projection(GatewayCatalog.model_validate(raw), metadata) == projection
     assert revision(projection, "projection_revision") == projection["projection_revision"]
     require_installed_projection(projection, projection, projection["projection_revision"])
     stale = copy.deepcopy(projection)
