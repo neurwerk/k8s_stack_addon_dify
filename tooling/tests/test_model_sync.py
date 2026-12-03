@@ -267,15 +267,42 @@ def test_projection_same_grants_selection_custom_routes_and_missing_default_meta
     cloud["destinations"][0]["credential_modes"].append(
         {"source": "override", "required_permissions": []}
     )
+    local = raw["self-hosted-api-providers"][0]
+    legacy_route = local["routes"][0]
+    legacy_route["url"] = "https://gateway.example.test/local/api/v1"
+    local["routes"].insert(
+        0,
+        {
+            **legacy_route,
+            "id": "self-hosted",
+            "url": "https://gateway.example.test/self-hosted/api/v1",
+        },
+    )
+    chat = local["destinations"][0]
+    chat["endpoint_ids"].append("self-hosted")
+    transcription_profile = "openai-audio-transcriptions-v1"
+    raw["profiles"].append({**raw["profiles"][0], "id": transcription_profile})
+    local["destinations"].append(
+        {
+            **chat,
+            "id": "local/whisper",
+            "display_name": "Whisper",
+            "endpoint_ids": ["self-hosted"],
+            "profile_ids": [transcription_profile],
+            "required_permissions": ["llm:invoke", "model:local/whisper:invoke"],
+        }
+    )
     projection = build_projection(GatewayCatalog.model_validate(raw), companion())
-    assert [(m["binding_id"], m["credential_mode"]) for m in projection["models"]] == [
-        ("cloud", "global"),
-        ("local", "none"),
+    assert [
+        (m["binding_id"], m["public_id"], m["credential_mode"]) for m in projection["models"]
+    ] == [
+        ("cloud", "cloud/chat", "global"),
+        ("local", "local/chat", "none"),
     ]
     assert projection["models"][1]["metadata"] is None
     assert projection["bindings"] == [
         {"id": "cloud", "api_path": "/custom/api"},
-        {"id": "local", "api_path": "/bindings/local"},
+        {"id": "local", "api_path": "/local/api"},
     ]
     assert projection["roles"] == [
         "llm:invoke",
