@@ -64,6 +64,30 @@ class GatewayTests(unittest.TestCase):
         self.assertNotIn("env", sidecar)
         self.assertIn("exec", sidecar["readinessProbe"])
 
+        local_binding = {"id": "local", "api_path": "/self-hosted/api"}
+        values = {
+            "frontendDify": {
+                "agentGateway": {"bindingId": "local"},
+                "modelSync": {
+                    "enabled": True,
+                    "projection": {
+                        "bindings": [local_binding],
+                        "models": [{"binding_id": "local", "credential_mode": "none"}],
+                    },
+                },
+            }
+        }
+        objects = self.documents("plugin-daemon", values)
+        config = next(item for item in objects if item["kind"] == "ConfigMap")["data"]["nginx.conf"]
+        self.assertIn("location = /bindings/local/v1/chat/completions", config)
+        upstream = "infra-agentgateway-gateway.infra-agentgateway.svc.cluster.local:8082"
+        self.assertEqual(config.count(f"{upstream}/self-hosted/api/v1/chat/completions;"), 2)
+        self.assertNotIn(f"{upstream}/local/api/", config)
+        local_binding["api_path"] = "/local/api"
+        stale = render("plugin-daemon", values)
+        self.assertNotEqual(stale.returncode, 0)
+        self.assertIn("self-hosted binding requires the canonical API path", stale.stderr)
+
     def test_binding_ids_reject_config_and_path_injection(self):
         for binding in ("local", "global-ai", "x" * 32):
             with self.subTest(binding=binding):

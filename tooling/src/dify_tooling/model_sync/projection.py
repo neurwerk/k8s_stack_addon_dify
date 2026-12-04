@@ -20,6 +20,12 @@ def select_models(catalog: GatewayCatalog) -> dict[str, Any]:
     models: list[dict[str, Any]] = []
     bindings: list[dict[str, str]] = []
     roles = {"llm:invoke"}
+    self_hosted_routes = [
+        route
+        for entry in catalog.self_hosted_api_providers
+        for route in entry.routes
+        if route.projection_destination_ids and urlsplit(route.url).path == "/self-hosted/api/v1"
+    ]
     for group, local in (
         (catalog.self_hosted_api_providers, True),
         (catalog.external_api_providers, False),
@@ -42,8 +48,12 @@ def select_models(catalog: GatewayCatalog) -> dict[str, Any]:
                     continue
                 routes = [
                     r
-                    for r in entry.routes
-                    if r.id in dest.endpoint_ids
+                    for r in (self_hosted_routes if local else entry.routes)
+                    if (
+                        dest.id in r.projection_destination_ids
+                        if local
+                        else r.id in dest.endpoint_ids
+                    )
                     and r.entry_mode == "api"
                     and r.provider_credential_source == mode.source
                     and r.identity_header == "Authorization"
@@ -51,6 +61,8 @@ def select_models(catalog: GatewayCatalog) -> dict[str, Any]:
                 ]
                 if not routes:
                     continue
+                if local and len(routes) != 1:
+                    raise MetadataError("chat destination has ambiguous self-hosted API routes")
                 required = {"llm:invoke", f"model:{dest.id}:invoke"}
                 if not required <= set(dest.required_permissions):
                     raise MetadataError("destination lacks invocation grants")
@@ -59,16 +71,11 @@ def select_models(catalog: GatewayCatalog) -> dict[str, Any]:
                     or f"provider:{entry.provider_id}:global-use" not in mode.required_permissions
                 ):
                     raise MetadataError("global mode lacks billing grant")
-                destination_paths: set[str] = set()
                 for route in routes:
                     path = urlsplit(route.url).path
                     if not re.fullmatch(r"(?:/[a-z0-9][a-z0-9-]*)+/v1", path):
                         raise MetadataError("chat route is not an admitted API base path")
-                    destination_paths.add(path[:-3])
-                # Keep the existing URL when the same local chat destination has both mounts.
-                if local and "/local/api" in destination_paths:
-                    destination_paths.discard("/self-hosted/api")
-                paths.update(destination_paths)
+                    paths.add(path[:-3])
                 selected = True
                 roles.update(dest.required_permissions)
                 roles.update(mode.required_permissions)
