@@ -64,6 +64,7 @@ data:
         {{- if or (not (regexMatch "^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$" .id)) (hasKey $ids .id) }}{{ fail "invalid or duplicate model-sync binding id" }}{{ end }}
         {{- if or (gt (len .api_path) 128) (not (regexMatch "^(/[a-z0-9][a-z0-9-]*)+$" .api_path)) }}{{ fail "invalid model-sync API path" }}{{ end }}
         {{- if not (hasKey $modes .id) }}{{ fail "model-sync binding has no selected credential mode" }}{{ end }}
+        {{- if and (eq (index $modes .id) "none") (ne .api_path "/self-hosted/api") }}{{ fail "model-sync self-hosted binding requires the canonical API path" }}{{ end }}
         {{- $_ := set $ids .id true }}
         location = /bindings/{{ .id }}/v1/chat/completions {
           if ($request_method != POST) { return 405; }

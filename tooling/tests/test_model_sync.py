@@ -76,6 +76,30 @@ def catalog():
             ],
         }
 
+    local = entry("local", "none")
+    local_route = local["routes"][0]
+    local_route.update(
+        id="api-local", url="https://gateway.example.test/self-hosted/api/v1/chat/completions"
+    )
+    local["destinations"][0].update(
+        id="local-chat",
+        endpoint_ids=["api-local"],
+        required_permissions=["llm:invoke", "model:local-chat:invoke"],
+    )
+    aggregate = {
+        "id": "self-hosted",
+        "provider_id": None,
+        "display_name": "Self-hosted API",
+        "routes": [
+            {
+                **local_route,
+                "id": "api-self-hosted",
+                "url": "https://gateway.example.test/self-hosted/api/v1",
+                "projection_destination_ids": ["local-chat"],
+            }
+        ],
+        "destinations": [],
+    }
     return GatewayCatalog.model_validate(
         {
             "schema_version": 3,
@@ -89,7 +113,7 @@ def catalog():
                     "limitations": [],
                 }
             ],
-            "self-hosted-api-providers": [entry("local", "none")],
+            "self-hosted-api-providers": [local, aggregate],
             "external-api-providers": [
                 entry("cloud", "global", custom=True),
                 entry("override", "override"),
@@ -267,67 +291,69 @@ def test_projection_same_grants_selection_custom_routes_and_missing_default_meta
     cloud["destinations"][0]["credential_modes"].append(
         {"source": "override", "required_permissions": []}
     )
-    local = raw["self-hosted-api-providers"][0]
-    legacy_route = local["routes"][0]
-    legacy_route["url"] = "https://gateway.example.test/local/api/v1"
-    local["routes"].insert(
-        0,
-        {
-            **legacy_route,
-            "id": "self-hosted",
-            "url": "https://gateway.example.test/self-hosted/api/v1",
-        },
-    )
-    chat = local["destinations"][0]
-    chat["endpoint_ids"].append("self-hosted")
-    transcription_profile = "openai-audio-transcriptions-v1"
-    raw["profiles"].append({**raw["profiles"][0], "id": transcription_profile})
-    transcription = {
-        **chat,
-        "id": "local/whisper",
-        "display_name": "Whisper",
-        "endpoint_ids": ["self-hosted"],
-        "profile_ids": [transcription_profile],
-        "required_permissions": ["llm:invoke", "model:local/whisper:invoke"],
-    }
-    local["destinations"].append(transcription)
+    local, aggregate = raw["self-hosted-api-providers"]
+    aggregate_route = aggregate["routes"][0]
+    for owner, name, profile, operation in (
+        ("whisper", "stt-general", "openai-audio-transcriptions-v1", "audio/transcriptions"),
+        ("docling", "docling-standard", "docling-serve-v1", "document"),
+    ):
+        model_id = f"self-hosted/{name}"
+        route_id = f"api-{owner}"
+        raw["profiles"].append({**raw["profiles"][0], "id": profile})
+        raw["self-hosted-api-providers"].append(
+            {
+                "id": owner,
+                "provider_id": None,
+                "display_name": owner,
+                "routes": [
+                    {
+                        **local["routes"][0],
+                        "id": route_id,
+                        "url": f"{aggregate_route['url']}/{operation}",
+                    }
+                ],
+                "destinations": [
+                    {
+                        **local["destinations"][0],
+                        "id": model_id,
+                        "display_name": name,
+                        "provider_id": None,
+                        "endpoint_ids": [route_id],
+                        "profile_ids": [profile],
+                        "required_permissions": ["llm:invoke", f"model:{model_id}:invoke"],
+                    }
+                ],
+            }
+        )
+        aggregate_route["projection_destination_ids"].append(model_id)
     metadata = companion()
     projection = build_projection(GatewayCatalog.model_validate(raw), metadata)
     assert [
         (m["binding_id"], m["public_id"], m["credential_mode"]) for m in projection["models"]
     ] == [
         ("cloud", "cloud/chat", "global"),
-        ("local", "local/chat", "none"),
+        ("local", "local-chat", "none"),
     ]
     assert projection["models"][1]["metadata"] is None
     assert projection["bindings"] == [
         {"id": "cloud", "api_path": "/custom/api"},
-        {"id": "local", "api_path": "/local/api"},
+        {"id": "local", "api_path": "/self-hosted/api"},
     ]
     assert projection["roles"] == [
         "llm:invoke",
         "model:cloud/chat:invoke",
-        "model:local/chat:invoke",
+        "model:local-chat:invoke",
         "provider:cloud:global-use",
     ]
-    aggregate_route = local["routes"].pop(0)
-    aggregate_route["projection_destination_ids"] = [chat["id"], transcription["id"]]
-    chat["endpoint_ids"].remove(aggregate_route["id"])
-    transcription["endpoint_ids"] = ["speech"]
-    local["routes"].append(
-        {**legacy_route, "id": "speech", "url": "https://gateway.example.test/speech/api/v1"}
-    )
-    raw["self-hosted-api-providers"].insert(
-        0,
-        {
-            "id": "self-hosted",
-            "provider_id": None,
-            "display_name": "Self-hosted",
-            "routes": [aggregate_route],
-            "destinations": [],
-        },
-    )
-    assert build_projection(GatewayCatalog.model_validate(raw), metadata) == projection
+    aggregate["routes"].append({**aggregate_route, "id": "duplicate-self-hosted"})
+    with pytest.raises(MetadataError, match="ambiguous self-hosted API routes"):
+        build_projection(GatewayCatalog.model_validate(raw), metadata)
+    raw["self-hosted-api-providers"].remove(aggregate)
+    local["routes"][0]["url"] = "https://gateway.example.test/local/api/v1"
+    without_canonical = build_projection(GatewayCatalog.model_validate(raw), metadata)
+    assert without_canonical["models"] == projection["models"][:1]
+    assert without_canonical["bindings"] == projection["bindings"][:1]
+    assert "model:local-chat:invoke" not in without_canonical["roles"]
     assert revision(projection, "projection_revision") == projection["projection_revision"]
     require_installed_projection(projection, projection, projection["projection_revision"])
     stale = copy.deepcopy(projection)
