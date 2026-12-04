@@ -12,7 +12,7 @@ openrouterCatalog:
   models: []
 
 k8sTools:
-  image: ghcr.io/neurwerk/k8s-stack-addon-dify-tooling:0.1.10@sha256:7907e8768336b43644bfed6e63607428dfc1c4f4762233ea5475d79f4c42b7cc
+  image: ghcr.io/neurwerk/k8s-stack-addon-dify-tooling:0.1.11@sha256:de33561b64853c2a6bd6b4dfa87849999901dea6a69c703ad06f8618dae3b33d
 serviceApproval: {}
 frontendDify:
   modelSync:
