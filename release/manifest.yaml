@@ -95,7 +95,7 @@ spec:
       baseChart: charts/postgres/addon
       extensions: [vector]
   artifacts:
-    - {id: tooling, role: product, image: 'ghcr.io/neurwerk/k8s-stack-addon-dify-tooling:0.1.10@sha256:7907e8768336b43644bfed6e63607428dfc1c4f4762233ea5475d79f4c42b7cc'}
+    - {id: tooling, role: product, image: 'ghcr.io/neurwerk/k8s-stack-addon-dify-tooling:0.1.11@sha256:de33561b64853c2a6bd6b4dfa87849999901dea6a69c703ad06f8618dae3b33d'}
     - {id: api, role: native, image: 'ghcr.io/neurwerk/k8s-stack-addon-dify-api:1.17.1-kc-v3@sha256:61c3420702b932665c3fb276dfd538129b03e4b4a7623ccf72427397e83b25cb'}
     - {id: web, role: native, image: 'ghcr.io/neurwerk/k8s-stack-addon-dify-web:1.17.1-kc-v3@sha256:db22f42339626fb286bf2b111074c56d337c6fe70b3068d2cfb035f4890c906c'}
     - {id: agent-backend, role: native, image: 'docker.io/langgenius/dify-agent-backend:1.17.1@sha256:a30c039bbead65d7fd8baf8c53fc867373f515c5721e46070ce03ed04c5f1e32'}
