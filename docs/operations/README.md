@@ -2,7 +2,7 @@
 
 ## Configuration and ownership
 
-Use the selected revision's [release manifest](../../release/manifest.yaml) for exact Base, runtime Tooling, and standalone `stack-setup` prerequisites. It also lists the required ConfigMaps and their owners. Base supplies shared services and default identity settings; clients supply product selection, hostnames, roles, sizing, and the Flux graph. Tooling prepares the reviewed secret catalog and credentials through the [shared OpenBao procedure](https://github.com/neurwerk/docs/blob/main/dev/operations/openbao.md).
+Use the selected revision's [release manifest](../../release/manifest.yaml) for exact Base, runtime Tooling, and standalone `stack-setup` prerequisites. It also lists the required ConfigMaps and their owners. Base supplies shared services and default identity settings; clients supply product selection, hostnames, roles, sizing, and the Flux graph. Tooling prepares the reviewed secret catalog and credentials through the [shared OpenBao procedure](https://github.com/neurwerk/docs_dev/blob/main/operations/openbao.md).
 
 Set `dify.enabled: true` and `dify.hostname` in client configuration, and select the corresponding stages. Other component settings remain under `frontendDify`. The [API HelmRelease](../../releases/dify/app/api.yaml) illustrates value precedence: `dify-defaults`, `frontend-dify-app-defaults`, `client-values`, then `dify-product-values`. Check each release's `valuesFrom` rather than assuming all stages consume the same inputs.
 
@@ -37,7 +37,7 @@ Clients reference the add-on as `dify-addon` and compose the packages below into
 
 Stage namespace, client values, and secret delivery before catalog reconciliation. Verify delivery before activating consumers. The database stage reuses Base's `charts/postgres/addon`; access reuses `charts/keycloak/addon-access`. OIDC configures both browser and model-call clients. Managed keys add the bridge grant ConfigMap and gateway ingress policy. Application HelmReleases add their own service dependencies, including PostgreSQL, Keycloak, AgentGateway, and extProc.
 
-For an existing installation, follow [platform upgrade checks](https://github.com/neurwerk/docs/blob/main/dev/operations/upgrades.md) before adopting the selected source. The API migration hook runs on both install and upgrade. Preserve the database and API file/encryption state together; a chart revert does not undo migrations.
+For an existing installation, follow [platform upgrade checks](https://github.com/neurwerk/docs_dev/blob/main/operations/upgrades.md) before adopting the selected source. The API migration hook runs on both install and upgrade. Preserve the database and API file/encryption state together; a chart revert does not undo migrations.
 
 ## Credential refresh and verification
 
@@ -54,7 +54,7 @@ Ensure the nonsecret shared template ConfigMap is staged before credential deliv
 
 For the ownership transition, use maintenance mode and stop consumers. Relinquish Helm ownership of `frontend-dify-secret` before ESO adopts it; recreate the runtime ExternalSecret for its changed target. Transfer the shared HelmRelease and defaults ConfigMaps from the app Flux inventory to secret-sync without old-inventory pruning. Canonical records must be prepared through the reviewed setup definition; no old-record copying or automatic cleanup is performed. Retire the old intermediate Secret only as an explicitly approved operator action.
 
-After authorized deployment, perform the [shared Flux and event checks](https://github.com/neurwerk/docs/blob/main/dev/operations/upgrades.md#after-deployment), then check these Dify-specific boundaries:
+After authorized deployment, perform the [shared Flux and event checks](https://github.com/neurwerk/docs_dev/blob/main/operations/upgrades.md#after-deployment), then check these Dify-specific boundaries:
 
 - The migration Job completed, and `setup-model-provider` completed before API readiness. On init failure, inspect bounded logs for the failed database lock, tenant, encryption-key, plugin, or provider step.
 - API `/health`, plugin daemon `/health/check`, and adapter loopback `/health` probes pass. Adapter health alone does not prove model invocation works.
@@ -72,6 +72,6 @@ The release manifest declares both containers as optional `JobTemplate` consumer
 
 ## Recovery and removal
 
-A failed migration or inconsistent workspace needs an investigated repair or an approved restore plan. Bootstrap refuses to choose among multiple tenants; do not delete tenants or storage to get past initialization. Follow the [shared recovery boundaries](https://github.com/neurwerk/docs/blob/main/dev/operations/upgrades.md#recovery) for database/schema changes and the OpenBao guide for credential recovery.
+A failed migration or inconsistent workspace needs an investigated repair or an approved restore plan. Bootstrap refuses to choose among multiple tenants; do not delete tenants or storage to get past initialization. Follow the [shared recovery boundaries](https://github.com/neurwerk/docs_dev/blob/main/operations/upgrades.md#recovery) for database/schema changes and the OpenBao guide for credential recovery.
 
-The manifest declares retention for databases, volumes, and credentials. Disabling the product or removing workload stages is separate from deleting persistent data. Image replacement follows the [operator-only Dify publication procedure](https://github.com/neurwerk/docs/blob/main/dev/operations/image-releases.md#dify), with API pins updated for API, worker, and beat, and Web pinned separately.
+The manifest declares retention for databases, volumes, and credentials. Disabling the product or removing workload stages is separate from deleting persistent data. Image replacement follows the [operator-only Dify publication procedure](https://github.com/neurwerk/docs_dev/blob/main/operations/image-releases.md#dify), with API pins updated for API, worker, and beat, and Web pinned separately.
