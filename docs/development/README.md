@@ -22,7 +22,7 @@ The [Makefile](../../Makefile) runs add-on package validation, Ruff lint/format 
 
 [deploy.sh](../../deploy.sh) is an interactive, operator-only API/Web image builder and publisher, despite its name. It requires a clean checkout at fetched canonical `origin/main`, pinned provenance, Docker/Buildx, and an immutable image version beginning with the selected upstream version. The Web Dockerfile builds upstream sources; there is no repository-local Web development server or full application dependency tree here.
 
-API/Web builds and publication remain operator-only. The separate tooling image uses `make tooling-build VERSION=<version> REVISION=<commit>` with `tooling/` as its context. Follow the [shared image-release procedure](https://github.com/neurwerk/docs/blob/main/dev/operations/image-releases.md#dify); publication, public package visibility, chart pins and client reconciliation are separate steps.
+API/Web builds and publication remain operator-only. The separate tooling image uses `make tooling-build VERSION=<version> REVISION=<commit>` with `tooling/` as its context. Follow the [shared image-release procedure](https://github.com/neurwerk/docs_dev/blob/main/operations/image-releases.md#dify); publication, public package visibility, chart pins and client reconciliation are separate steps.
 
 Release checks require the committed lockfile resolved against the published shared wheel and its hashes. Candidate checks may install a reviewed shared wheel into a temporary environment or the local test environment; they do not establish a release lock or installable image. Never commit local wheel paths in a lockfile.
 
